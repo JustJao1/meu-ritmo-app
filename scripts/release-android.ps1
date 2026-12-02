@@ -5,22 +5,36 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $repo = 'JustJao1/meu-ritmo-app'
-$version = '1.0.2'
-$expectedPreviousHash = '7c2ac22c23a35ca451dc8ca1389cf0a1e6a0a6cc504d4ff8d294080a97d0e6e3'
-$previousUrl = 'https://github.com/JustJao1/meu-ritmo-app/releases/download/v1.0.1/Meu-Ritmo-1.0.1.apk'
-$oldApk = Join-Path $env:TEMP 'mr-original-v1.0.1-check.apk'
+$version = '1.0.3'
+$expectedPreviousHash = '2b7ef8cb1923938a6eb1b0a49dd00ca827dacdcb221e941bd7b7c4572fe89396'
+$previousUrl = 'https://github.com/JustJao1/meu-ritmo-app/releases/download/v1.0.2/Meu-Ritmo-1.0.2.apk'
+$oldApk = Join-Path $env:TEMP 'mr-original-v1.0.2-check.apk'
 $originalLocation = Get-Location
 
 if (-not (Test-Path -LiteralPath $KeystorePath -PathType Leaf)) {
     throw "A chave de assinatura anterior nao foi encontrada em $KeystorePath. Nao crie uma chave nova: ela impediria a atualizacao por cima da versao instalada."
 }
 if (-not (Get-Command gradle -ErrorAction SilentlyContinue)) {
-    throw 'Gradle nao esta disponivel no PATH. Use a instalacao que compilou a versao 1.0.1.'
+    throw 'Gradle nao esta disponivel no PATH. Use a instalacao que compilou a versao 1.0.2.'
 }
 
 $sdk = @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME, (Join-Path $env:LOCALAPPDATA 'Android\Sdk')) |
     Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if (-not $sdk) { throw 'Android SDK nao encontrado.' }
+# A verificacao Android Lint pode sinalizar PropertyEscape mesmo com o caminho
+# sdk.dir devidamente escapado em builds locais do Windows. A supressao abaixo
+# fica restrita a essa propriedade de maquina, mantendo todas as demais regras.
+$sdk = [string]$sdk
+$env:ANDROID_HOME = $sdk
+$env:ANDROID_SDK_ROOT = $sdk
+$localProperties = Join-Path $root 'android\local.properties'
+$sdkProperty = $sdk.Replace('\', '/').Replace(':', '\:')
+$localContent = "#noinspection PropertyEscape`nsdk.dir=$sdkProperty`n"
+[System.IO.File]::WriteAllText($localProperties, $localContent, [System.Text.Encoding]::ASCII)
+if (-not (Test-Path (Join-Path $sdk 'platforms\android-36'))) {
+    throw 'Android SDK Platform 36 nao instalado.'
+}
+Write-Host "SDK Android verificado em $sdk"
 $signer = Join-Path $sdk 'build-tools\36.0.0\apksigner.bat'
 $aapt = Join-Path $sdk 'build-tools\36.0.0\aapt.exe'
 if (-not (Test-Path $signer) -or -not (Test-Path $aapt)) {
@@ -54,19 +68,19 @@ try {
 
     $badging = (& $aapt dump badging $built | Select-Object -First 1) -join ''
     if ($badging -notmatch "name='br\.com\.joaovictor\.meuritmolite'" -or
-        $badging -notmatch "versionCode='5'" -or
-        $badging -notmatch "versionName='1\.0\.2'") {
+        $badging -notmatch "versionCode='6'" -or
+        $badging -notmatch "versionName='1\.0\.3'") {
         throw "Metadados do APK inesperados: $badging"
     }
 
     $newDigest = Get-SigningDigest $built
     Invoke-WebRequest -Uri $previousUrl -OutFile $oldApk
     if ((Get-FileHash -Algorithm SHA256 $oldApk).Hash.ToLowerInvariant() -ne $expectedPreviousHash) {
-        throw 'O arquivo 1.0.0 publicado nao corresponde ao hash esperado. Nada foi publicado.'
+        throw 'O arquivo 1.0.2 publicado nao corresponde ao hash esperado. Nada foi publicado.'
     }
     $previousDigest = Get-SigningDigest $oldApk
     if ($newDigest -ne $previousDigest) {
-        throw 'Certificado de assinatura diferente da versao 1.0.0. Nao publique: a atualizacao nao sera instalavel por cima.'
+        throw 'Certificado de assinatura diferente da versao 1.0.2. Nao publique: a atualizacao nao sera instalavel por cima.'
     }
 
     $outputDir = Join-Path $root 'release-output'
@@ -78,15 +92,22 @@ try {
     Write-Host "APK assinado e verificado: $outputApk"
     Write-Host "SHA256: $hash"
     Write-Host "Tamanho: $size bytes"
-    Write-Host 'Certificado confere com a versao 1.0.0.'
+    Write-Host 'Certificado confere com a versao 1.0.2.'
 
     if ($Publish) {
         if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
             throw 'GitHub CLI (gh) nao encontrado. O APK foi gerado, mas nao publicado.'
         }
-        & gh release view "v$version" --repo $repo --json tagName *> $null
-        if ($LASTEXITCODE -eq 0) { throw "A release v$version ja existe. Nao sera sobrescrita." }
-        & gh release create "v$version" $outputApk --repo $repo --target main --title "MR: Meu Ritmo App $version" --notes 'Atualizacao do aplicativo Android. O ambiente online apresenta as funcoes e os temas atuais de meuritmo.net. Mantida a assinatura da versao 1.0.0 para atualizacao sem reinstalacao.'
+        # Uma release inexistente e' esperada. "gh release view" escreve no
+        # stderr e PowerShell com ErrorActionPreference=Stop interrompe a
+        # execucao antes de permitir sua criacao. Consultar a lista evita isso.
+        $existingReleasesJson = (& gh release list --repo $repo --json tagName --limit 100) -join [Environment]::NewLine
+        if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel consultar as releases no GitHub.' }
+        $existingReleases = @($existingReleasesJson | ConvertFrom-Json)
+        if (@($existingReleases | Where-Object { $_.tagName -eq "v$version" }).Count -gt 0) {
+            throw "A release v$version ja existe. Nao sera sobrescrita."
+        }
+        & gh release create "v$version" $outputApk --repo $repo --target main --title "MR: Meu Ritmo App $version" --notes 'Atualizacao do aplicativo Android. O ambiente online apresenta as funcoes e os temas atuais de meuritmo.net. Mantida a assinatura da versao 1.0.2 para atualizacao sem reinstalacao.'
         if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel publicar a release no GitHub.' }
         Write-Host "Release publicada: https://github.com/$repo/releases/tag/v$version"
         Write-Host 'Ainda e preciso atualizar a pagina de download e a politica de atualizacao do site, apos conferir o arquivo publicado.'
