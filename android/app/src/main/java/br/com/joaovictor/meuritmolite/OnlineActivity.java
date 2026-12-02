@@ -1,15 +1,38 @@
 package br.com.joaovictor.meuritmolite;
-import android.app.*;import android.content.*;import android.graphics.Color;import android.net.Uri;import android.os.Bundle;import android.webkit.*;import android.view.*;import android.widget.*;
+import android.Manifest;import android.content.pm.PackageManager;import android.app.*;import android.content.*;import android.graphics.Color;import android.net.Uri;import android.os.Bundle;import android.webkit.*;import android.view.*;import android.widget.*;
 /** Online account, plans, community and weather. Native offline alarms remain in MainActivity. */
 public final class OnlineActivity extends Activity {
- private WebView web;private UpdateGate gate;private LinearLayout root;
+ private WebView web;private UpdateGate gate;private LinearLayout root;private GeolocationPermissions.Callback geoCallback;private String geoOrigin;private static final int LOCATION_REQUEST=204, FILE_REQUEST=205;private ValueCallback<Uri[]> fileCallback;
  @Override public void onCreate(Bundle state){super.onCreate(state);
   gate=new UpdateGate(this);
   web=new WebView(this);web.setBackgroundColor(Color.rgb(250,249,245));
   WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
-  settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+  settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   settings.setSafeBrowsingEnabled(true);settings.setSupportMultipleWindows(false);settings.setJavaScriptCanOpenWindowsAutomatically(false);
   CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+  web.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+    if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}
+    fileCallback=callback;
+    try{
+     Intent intent=params.createIntent();
+     intent.addCategory(Intent.CATEGORY_OPENABLE);
+     startActivityForResult(intent,FILE_REQUEST);
+     return true;
+    }catch(Exception e){fileCallback=null;callback.onReceiveValue(null);Toast.makeText(OnlineActivity.this,"Não foi possível abrir as imagens.",Toast.LENGTH_LONG).show();return true;}
+   }
+
+   @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){
+    Uri uri=Uri.parse(origin);
+    if(!"https".equals(uri.getScheme())||!("meuritmo.net".equals(uri.getHost())||"www.meuritmo.net".equals(uri.getHost()))){callback.invoke(origin,false,false);return;}
+    if(android.os.Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+     if(geoCallback!=null)geoCallback.invoke(geoOrigin,false,false);
+     geoCallback=callback;geoOrigin=origin;
+     requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_REQUEST);
+    }else callback.invoke(origin,true,false);
+   }
+   @Override public void onGeolocationPermissionsHidePrompt(){ }
+  });
   web.setWebViewClient(new WebViewClient(){
    @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){if(req.isForMainFrame())Toast.makeText(OnlineActivity.this,"Sem conexão com o Meu Ritmo. Verifique sua internet e tente novamente.",Toast.LENGTH_LONG).show();}
 
@@ -21,13 +44,20 @@ public final class OnlineActivity extends Activity {
    }
   });
   root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-  LinearLayout bar=new LinearLayout(this);bar.setPadding(12,8,12,8);bar.setGravity(Gravity.CENTER_VERTICAL);
-  TextView title=new TextView(this);title.setText("MR: Meu Ritmo App");title.setTextSize(16);title.setTextColor(Color.rgb(35,40,38));bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  Button alarms=new Button(this);alarms.setText("Alarmes");alarms.setAllCaps(false);alarms.setOnClickListener(v->startActivity(new Intent(this,MainActivity.class)));bar.addView(alarms);
-  Button reload=new Button(this);reload.setText("Recarregar");reload.setAllCaps(false);reload.setOnClickListener(v->web.reload());bar.addView(reload);root.addView(bar,new LinearLayout.LayoutParams(-1,-2));root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
-  setContentView(root);gate.protect();gate.check();web.loadUrl("https://meuritmo.net/app");
+  root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+  setContentView(root);gate.protect();gate.check();web.loadUrl("https://meuritmo.net/app?source=android-app");
+ }
+ @Override public boolean onCreateOptionsMenu(Menu menu){menu.add(0,1,0,"Alarmes do aparelho");menu.add(0,2,1,"Atualizar");return true;}
+ @Override public boolean onOptionsItemSelected(MenuItem item){if(item.getItemId()==1){startActivity(new Intent(this,MainActivity.class));return true;}if(item.getItemId()==2){web.reload();return true;}return super.onOptionsItemSelected(item);}
+ @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==FILE_REQUEST){ValueCallback<Uri[]> callback=fileCallback;fileCallback=null;if(callback!=null){Uri[] selected=resultCode==RESULT_OK?WebChromeClient.FileChooserParams.parseResult(resultCode,data):null;callback.onReceiveValue(selected);}}}
+ @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+  super.onRequestPermissionsResult(request,permissions,results);
+  if(request==LOCATION_REQUEST&&geoCallback!=null){
+   geoCallback.invoke(geoOrigin,results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED,false);
+   geoCallback=null;geoOrigin=null;
+  }
  }
  @Override protected void onResume(){super.onResume();if(gate!=null)gate.check();}
  @Override public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){if(gate!=null)gate.stop();if(web!=null){web.destroy();web=null;}super.onDestroy();}
+ @Override protected void onDestroy(){if(gate!=null)gate.stop();if(geoCallback!=null){geoCallback.invoke(geoOrigin,false,false);geoCallback=null;}if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }
