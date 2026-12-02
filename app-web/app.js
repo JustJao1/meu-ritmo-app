@@ -21,15 +21,24 @@ function applyAppearance(t){
  return true;
 }
 try{applyAppearance(JSON.parse(localStorage.getItem(THEME_CACHE_KEY)||'null'));}catch{}
+let appearanceRequest=null;
 async function refreshAppearance(){
  let token;try{token=localStorage.getItem(THEME_LINK_KEY);}catch{return;}
  if(!token)return;
- try{
-  const r=await fetch(THEME_URL,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
-  if(!r.ok){if(r.status===401){localStorage.removeItem(THEME_LINK_KEY);toast('A vinculação visual expirou. Vincule o Meu Ritmo App novamente.');}return;}
-  const theme=await r.json();
-  if(applyAppearance(theme))localStorage.setItem(THEME_CACHE_KEY,JSON.stringify(theme));
- }catch{/* Mantém o último tema recebido para uso offline. */}
+ if(appearanceRequest?.token===token)return appearanceRequest.promise;
+ const request={token,promise:null};
+ appearanceRequest=request;
+ request.promise=(async()=>{
+  try{
+   const r=await fetch(THEME_URL,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+   if(localStorage.getItem(THEME_LINK_KEY)!==token)return;
+   if(!r.ok){if(r.status===401){localStorage.removeItem(THEME_LINK_KEY);toast('A vinculação visual expirou. Vincule o Meu Ritmo App novamente.');}return;}
+   const theme=await r.json();
+   if(localStorage.getItem(THEME_LINK_KEY)===token&&applyAppearance(theme))localStorage.setItem(THEME_CACHE_KEY,JSON.stringify(theme));
+  }catch{/* Mantém o último tema recebido para uso offline. */}
+  finally{if(appearanceRequest===request)appearanceRequest=null;}
+ })();
+ return request.promise;
 }
 refreshAppearance();
 setInterval(refreshAppearance,15*60*1000);
