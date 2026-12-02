@@ -21,3 +21,33 @@ body{font-family:'DM Sans',sans-serif;line-height:1.5}.brandmark>span{position:s
 .brandmark{font-family:Georgia,serif;font-size:25px;width:33px;height:34px;flex-shrink:0;display:block;line-height:25px;background:#e9785d;border-radius:50% 50% 40% 40%;position:relative;text-align:center;padding-top:1px;letter-spacing:-4px;padding-right:5px;transform:rotate(-9deg);color:#2b302b}.brandmark>span{font-style:italic}.brandname{font-family:Manrope,'DM Sans',sans-serif;font-weight:750;letter-spacing:-1px;white-space:nowrap}.brandregistered{font:8px Arial,sans-serif;align-self:flex-start;line-height:1;margin-top:8px;margin-left:-5px}.brand .litebadge{font:600 8px 'DM Sans',sans-serif;letter-spacing:1px;padding:3px 5px;background:#e9eddf;border-radius:3px;color:#2b302b}.brand{display:inline-flex;gap:9px;align-items:center;white-space:nowrap}
 
 .sidebar .brand{font-size:20px;gap:6px}.sidebar .brand .litebadge{margin-left:0}.sidebar .brandregistered{margin-left:-3px}.mobilebrand{display:none}@media(max-width:760px){.topbar{gap:8px;padding-left:18px;padding-right:18px}.topbar .areabreadcrumb{display:none}.topbar .mobilebrand{display:inline-flex;font-size:19px;gap:6px}.mobilebrand .brandmark{width:29px;height:30px;font-size:23px;line-height:23px}.mobilebrand .brandregistered{font-size:6px;margin-top:6px}.mobilebrand .litebadge{font-size:6px;padding:3px}.topactions{gap:4px}.topactions .iconbtn{min-width:30px;padding:5px}}
+
+/* Aparência compartilhada com o Meu Ritmo normal. Sem seletor de temas independente. */
+html[data-lite-theme="linked"] body,
+html[data-lite-theme="linked"] .appbody,
+html[data-lite-theme="linked"] .content{background:var(--paper);color:var(--ink)}
+html[data-lite-theme="linked"] :is(.sidebar,.topbar,.sidebottom,.footer,.bottomnav){background:var(--theme-side);color:var(--ink);border-color:var(--line)}
+html[data-lite-theme="linked"] :is(.daybanner,.dayhero,.budgetsummary,.channelnotice,.financesummary,.navitem.active,.sidebar nav>a.active,.sidebar nav>a:hover){background:var(--theme-banner);color:var(--ink)}
+html[data-lite-theme="linked"] :is(.navitem,.sideutility,.areabreadcrumb,.topbar #saved,.pageheading p,.pageheading .eyebrow,.tasktitle small,.budgetbalance,.sectionheading>a){color:var(--ink)}
+html[data-lite-theme="linked"] :is(.primary,.mobilefab,.toggle.on){background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+html[data-lite-theme="linked"] :is(.card,.panel,.privacycard,.settingsrows>div,.modalcard,.statcard,.taskrow,.calendar,.note-card,.expense-card,.routine-card,.empty-state,.notice,.widget,.financebox,#dialog){background:var(--paper);color:var(--ink);border-color:var(--line)}
+html[data-lite-theme="linked"] :is(input,select,textarea,.searchfield,#dialog input,#dialog select,#dialog textarea){background:var(--paper);color:var(--ink);border-color:var(--line)}
+html[data-lite-theme="linked"] :is(.secondary,.smallbutton,.iconbtn,.iconbutton,.typebutton){background:var(--theme-side);color:var(--ink);border-color:var(--line)}
+html[data-lite-theme="linked"] .brand .litebadge{background:var(--theme-banner);color:var(--ink)}
+html[data-lite-theme="linked"] .brandmark{background:var(--accent);color:var(--accent-text)}
+html[data-lite-theme="linked"] .sidebar nav>a[href='#gastos']:has(.navdot){color:var(--ink)}
+html[data-lite-theme="linked"] .sidebar nav>a[href='#gastos']>.navdot{background:var(--accent)}
+html[data-lite-theme="linked"] .budgettrack{background:var(--theme-side)}
+html[data-lite-theme="linked"] .budgettrack>span{background:var(--accent)}
+html[data-lite-theme="linked"] .datebar .segmented{background:var(--theme-side)}
+html[data-lite-theme="linked"] .toast{color:var(--ink)}
+html[data-lite-dark="true"]{color-scheme:dark}
+html[data-lite-dark="true"] :is(.note.notecard,.note.paper,.note.pink,.financesummary,.todayright>.financebox,.financesummary:has(.budget-over),.financesummary:has(.budget-reviewed)){background:var(--theme-banner);color:var(--ink)}
+html[data-lite-dark="true"] :is(.note .notetext p,.notesgrid .note .notecontent p,.notehead,.note footer,.note.notecard .notebottom,.note.notecard .notebottom>span,.daybanner p,.channelnotice p){color:var(--ink)}
+html[data-lite-dark="true"] :is(.routinedays .active,.routinedays .active span){background:var(--theme-banner);color:var(--ink)}
+html[data-lite-dark="true"] .bottomnav{background:var(--theme-side)}
+
+html[data-lite-theme="linked"] :is(.primary:hover,.mobilefab:hover,.brandmark:hover){color:var(--accent-text)}
+html[data-lite-theme="linked"] :is(.navitem:not(.active):hover,.sideutility:hover,.iconbtn:hover,.textbutton:hover){background:var(--theme-banner);color:var(--ink)}
+html[data-lite-theme="linked"] :is(.muted,.formhint,.privacycard p,.settingsrows p,.liteidentity small,.developercredit){color:var(--muted)}
+html[data-lite-theme="linked"] :is(button,a,input,textarea,select):focus-visible{outline-color:var(--accent)}
